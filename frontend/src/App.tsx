@@ -122,6 +122,42 @@ function decimalCurrency(value: number) {
   }).format(value)
 }
 
+function sortProducts(products: Product[], sortBy: ProductSort) {
+  return [...products].sort((left, right) => {
+    switch (sortBy) {
+      case 'units-asc':
+      case 'share-asc':
+        return left.units_sold - right.units_sold || right.revenue - left.revenue
+      case 'revenue-desc':
+        return right.revenue - left.revenue || right.units_sold - left.units_sold
+      case 'revenue-asc':
+        return left.revenue - right.revenue || left.units_sold - right.units_sold
+      case 'product-asc':
+        return left.product_id.localeCompare(right.product_id)
+      case 'product-desc':
+        return right.product_id.localeCompare(left.product_id)
+      case 'share-desc':
+      case 'units-desc':
+      default:
+        return right.units_sold - left.units_sold || right.revenue - left.revenue
+    }
+  })
+}
+
+function nextProductSort(current: ProductSort, field: ProductSortField): ProductSort {
+  if (field === 'units') return current === 'units-desc' ? 'units-asc' : 'units-desc'
+  if (field === 'revenue') return current === 'revenue-desc' ? 'revenue-asc' : 'revenue-desc'
+  if (field === 'share') return current === 'share-desc' ? 'share-asc' : 'share-desc'
+  return current === 'product-asc' ? 'product-desc' : 'product-asc'
+}
+
+function productSortLabel(sortBy: ProductSort) {
+  if (sortBy.startsWith('revenue-')) return 'Sorted by revenue'
+  if (sortBy.startsWith('product-')) return 'Sorted by product ID'
+  if (sortBy.startsWith('share-')) return 'Sorted by sales share'
+  return sortBy === 'units-desc' ? 'Ranked by units sold' : 'Sorted by units sold'
+}
+
 function displayMonth(month: string) {
   const [year, monthNumber] = month.split('-').map(Number)
   return new Date(year, monthNumber - 1).toLocaleDateString('en-US', {
@@ -272,6 +308,7 @@ function RevenueChart({ values }: { values: RevenueMonth[] }) {
 }
 
 function OverviewPage({ data }: { data: DashboardData }) {
+  const [sortBy, setSortBy] = useState<ProductSort>('units-desc')
   const totalRevenue = data.monthlyRevenue.reduce((total, item) => total + item.revenue, 0)
   const orderCount = data.customers.reduce((total, customer) => total + customer.orders, 0)
   const averageOrderValue = orderCount ? totalRevenue / orderCount : 0
@@ -284,6 +321,9 @@ function OverviewPage({ data }: { data: DashboardData }) {
     (latest && previous && previous.revenue !== 0
       ? (latest.revenue - previous.revenue) / previous.revenue
       : null)
+  const sortProductsBy = (field: ProductSortField) => {
+    setSortBy((current) => nextProductSort(current, field))
+  }
 
   return (
     <>
@@ -395,9 +435,14 @@ function OverviewPage({ data }: { data: DashboardData }) {
             <span className="eyebrow">BEST SELLERS</span>
             <h2>Top products</h2>
           </div>
-          <span className="muted-caption">Ranked by units sold</span>
+          <span className="muted-caption">{productSortLabel(sortBy)}</span>
         </div>
-        <ProductTable products={data.topProducts.slice(0, 5)} compact />
+        <ProductTable
+          products={sortProducts(data.topProducts, sortBy).slice(0, 5)}
+          compact
+          sortBy={sortBy}
+          onSort={sortProductsBy}
+        />
       </section>
     </>
   )
@@ -510,43 +555,14 @@ function ProductsPage({ products }: { products: Product[] }) {
   const filteredProducts = products.filter((product) =>
     product.product_id.toLowerCase().includes(searchTerm),
   )
-  const sortedProducts = [...filteredProducts].sort((left, right) => {
-    switch (sortBy) {
-      case 'units-asc':
-      case 'share-asc':
-        return left.units_sold - right.units_sold || right.revenue - left.revenue
-      case 'revenue-desc':
-        return right.revenue - left.revenue || right.units_sold - left.units_sold
-      case 'revenue-asc':
-        return left.revenue - right.revenue || left.units_sold - right.units_sold
-      case 'product-asc':
-        return left.product_id.localeCompare(right.product_id)
-      case 'product-desc':
-        return right.product_id.localeCompare(left.product_id)
-      case 'share-desc':
-      case 'units-desc':
-      default:
-        return right.units_sold - left.units_sold || right.revenue - left.revenue
-    }
-  })
+  const sortedProducts = sortProducts(filteredProducts, sortBy)
   const pageCount = Math.max(1, Math.ceil(sortedProducts.length / PRODUCT_PAGE_SIZE))
   const currentPage = Math.min(page, pageCount - 1)
   const pageOffset = currentPage * PRODUCT_PAGE_SIZE
   const pageProducts = sortedProducts.slice(pageOffset, pageOffset + PRODUCT_PAGE_SIZE)
   const filteredUnits = filteredProducts.reduce((sum, product) => sum + product.units_sold, 0)
   const sortProductsBy = (field: ProductSortField) => {
-    setSortBy((current) => {
-      if (field === 'units')
-        return current === 'units-desc' ? 'units-asc' : 'units-desc'
-
-      if (field === 'revenue')
-        return current === 'revenue-desc' ? 'revenue-asc' : 'revenue-desc'
-
-      if (field === 'share')
-        return current === 'share-desc' ? 'share-asc' : 'share-desc'
-
-      return current === 'product-asc' ? 'product-desc' : 'product-asc'
-    })
+    setSortBy((current) => nextProductSort(current, field))
     setPage(0)
   }
 
