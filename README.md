@@ -109,7 +109,8 @@ shows 10 customers per page and supports filtering by customer ID or customer
 type; click a column header to sort in ascending or descending order. The
 product leaderboard supports product-ID search and header sorting by units,
 revenue, sales share, or ID, and displays five products per page from the
-returned top-products list.
+returned top-products list. The raw-data table searches across its fields,
+sorts by any column, and keeps filtering and sorting applied across pages.
 The dashboard displays a loading state for each page and an error with a retry
 action if the API is unavailable. The Vite development server proxies analytics
 requests to `http://127.0.0.1:8000`.
@@ -142,9 +143,11 @@ The API docs are available at `http://127.0.0.1:8000/docs`. Endpoints include
 `/health`, `/analytics/monthly-revenue`, `/analytics/top-products`,
 `/analytics/customers`, `/analytics/raw-transactions`, and
 `POST /analytics/refresh`. The raw endpoint supports bounded pagination with
-`limit` (1–100, default 25) and `skip` query parameters. Analytics endpoints
-read the collections populated by the `--write-mongodb` pipeline option or
-refreshed from MongoDB's raw collection.
+`limit` (1–100, default 25) and `skip` query parameters, a `search` term
+(maximum 100 characters), and allowlisted `sort_by` and `sort_direction`
+parameters. Search and sort are applied in MongoDB before pagination.
+Analytics endpoints read the collections populated by the `--write-mongodb`
+pipeline option or refreshed from MongoDB's raw collection.
 
 ## Input data contract
 

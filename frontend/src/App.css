@@ -1540,6 +1540,20 @@ tbody td {
   font-variant-numeric: tabular-nums;
 }
 
+.raw-table-panel .panel-heading p {
+  font-size: 15px;
+}
+
+.raw-table-panel .filter-control {
+  font-size: 14px;
+}
+
+.raw-table-panel .filter-control input {
+  min-height: 44px;
+  padding: 10px 12px;
+  font-size: 16px;
+}
+
 .filter-controls {
   display: flex;
   flex-wrap: wrap;

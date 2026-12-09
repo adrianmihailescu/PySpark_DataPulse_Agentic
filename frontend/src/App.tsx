@@ -9,7 +9,8 @@ import type {
   Product,
   ProductSort,
   ProductSortField,
-  RawTransaction,
+  RawSortField,
+  RawSortOrder,
   RawTransactionsResponse,
   RevenueMonth,
   SortDirection,
@@ -34,7 +35,7 @@ const initialData: DashboardData = {
   monthlyRevenue: [],
   topProducts: [],
   customers: [],
-  rawTransactions: { items: [], total: 0, limit: RAW_PAGE_SIZE, skip: 0 },
+  rawTransactions: { items: [], total: 0, source_total: 0, limit: RAW_PAGE_SIZE, skip: 0 },
 }
 
 const pages: { id: PageId; label: string; icon: IconName }[] = [
@@ -859,15 +860,24 @@ function CustomersPage({ customers }: { customers: Customer[] }) {
 function RawDataPage({
   data,
   onPageChange,
+  search,
+  onSearchChange,
+  sort,
+  onSortChange,
 }: {
   data: RawTransactionsResponse
   onPageChange: (skip: number) => void
+  search: string
+  onSearchChange: (value: string) => void
+  sort: { field: RawSortField; direction: RawSortOrder }
+  onSortChange: (field: RawSortField) => void
 }) {
+  const hasSearch = Boolean(search.trim())
   const firstRecord = data.total === 0 ? 0 : data.skip + 1
   const lastRecord = Math.min(data.skip + data.items.length, data.total)
   const pageNumber = Math.floor(data.skip / data.limit) + 1
   const pageCount = Math.max(1, Math.ceil(data.total / data.limit))
-  const columns: { key: keyof RawTransaction; label: string }[] = [
+  const columns: { key: RawSortField; label: string }[] = [
     { key: 'transaction_id', label: 'Transaction ID' },
     { key: 'order_id', label: 'Order ID' },
     { key: 'customer_id', label: 'Customer' },
@@ -882,9 +892,13 @@ function RawDataPage({
     <>
       <section className="stats-grid stats-grid-three">
         <StatCard
-          label="Raw transactions"
-          value={data.total.toLocaleString()}
-          detail="Source product-line records"
+          label="Source records"
+          value={data.source_total.toLocaleString()}
+          detail={
+            hasSearch
+              ? `${data.total.toLocaleString()} match this search`
+              : 'Raw product-line records'
+          }
           icon="database"
           accent="blue"
         />
@@ -911,14 +925,42 @@ function RawDataPage({
             <h2>Raw transaction data</h2>
             <p>Original product-line records before cleaning and aggregation.</p>
           </div>
-          <span className="period-pill">{data.total.toLocaleString()} records</span>
+          <span className="period-pill">
+            {hasSearch
+              ? `${data.total.toLocaleString()} matching records`
+              : `${data.total.toLocaleString()} records`}
+          </span>
+        </div>
+        <div className="filter-controls">
+          <label className="filter-control filter-search">
+            <span>Search all raw fields</span>
+            <input
+              type="search"
+              placeholder="Search IDs, quantities, dates, regions…"
+              value={search}
+              onChange={(event) => onSearchChange(event.currentTarget.value)}
+            />
+          </label>
         </div>
         {data.items.length ? (
           <div className="table-scroll">
             <table className="raw-data-table">
               <thead>
                 <tr>
-                  {columns.map((column) => <th key={column.key}>{column.label}</th>)}
+                  {columns.map((column) => (
+                    <SortableHeader
+                      key={column.key}
+                      label={column.label}
+                      direction={
+                        sort.field === column.key
+                          ? sort.direction === 'asc'
+                            ? 'ascending'
+                            : 'descending'
+                          : 'none'
+                      }
+                      onClick={() => onSortChange(column.key)}
+                    />
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -938,7 +980,11 @@ function RawDataPage({
             </table>
           </div>
         ) : (
-          <p className="empty-note">No raw transactions are available yet. Run the pipeline with MongoDB enabled.</p>
+          <p className="empty-note">
+            {hasSearch
+              ? 'No raw transactions match this search.'
+              : 'No raw transactions are available yet. Run the pipeline with MongoDB enabled.'}
+          </p>
         )}
         <div className="raw-pagination">
           <span>
@@ -980,6 +1026,24 @@ function App() {
   const [refreshMessage, setRefreshMessage] = useState<{ text: string; error: boolean } | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
   const [rawOffset, setRawOffset] = useState(0)
+  const [rawSearchInput, setRawSearchInput] = useState('')
+  const [rawSearch, setRawSearch] = useState('')
+  const [rawSort, setRawSort] = useState<{
+    field: RawSortField
+    direction: RawSortOrder
+  }>({ field: 'transaction_id', direction: 'asc' })
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      const search = rawSearchInput.trim()
+      if (search === rawSearch) return
+      setLoading(true)
+      setError(null)
+      setRawOffset(0)
+      setRawSearch(search)
+    }, 300)
+    return () => window.clearTimeout(timeout)
+  }, [rawSearchInput, rawSearch])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -1000,8 +1064,15 @@ function App() {
           const customers = await fetchAnalytics<Customer[]>('customers', controller.signal)
           setData((current) => ({ ...current, customers }))
         } else {
+          const query = new URLSearchParams({
+            limit: String(RAW_PAGE_SIZE),
+            skip: String(rawOffset),
+            search: rawSearch,
+            sort_by: rawSort.field,
+            sort_direction: rawSort.direction,
+          })
           const rawTransactions = await fetchAnalytics<RawTransactionsResponse>(
-            `raw-transactions?limit=${RAW_PAGE_SIZE}&skip=${rawOffset}`,
+            `raw-transactions?${query}`,
             controller.signal,
           )
           setData((current) => ({ ...current, rawTransactions }))
@@ -1017,7 +1088,7 @@ function App() {
 
     void loadPage()
     return () => controller.abort()
-  }, [page, refreshKey, rawOffset])
+  }, [page, refreshKey, rawOffset, rawSearch, rawSort])
 
   const pageTitle = pages.find((item) => item.id === page)?.label ?? 'Overview'
   const [today] = useState(() =>
@@ -1045,6 +1116,16 @@ function App() {
     setLoading(true)
     setError(null)
     setRawOffset(skip)
+  }
+  const changeRawSort = (field: RawSortField) => {
+    setRawSort((current) => ({
+      field,
+      direction:
+        current.field === field && current.direction === 'asc' ? 'desc' : 'asc',
+    }))
+    setLoading(true)
+    setError(null)
+    setRawOffset(0)
   }
   const updateGraphs = async () => {
     setUpdatingGraphs(true)
@@ -1189,7 +1270,14 @@ function App() {
           ) : page === 'customers' ? (
             <CustomersPage customers={data.customers} />
           ) : (
-            <RawDataPage data={data.rawTransactions} onPageChange={changeRawPage} />
+            <RawDataPage
+              data={data.rawTransactions}
+              onPageChange={changeRawPage}
+              search={rawSearchInput}
+              onSearchChange={setRawSearchInput}
+              sort={rawSort}
+              onSortChange={changeRawSort}
+            />
           )}
 
           <footer className="page-footer">

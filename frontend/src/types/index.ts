@@ -62,9 +62,22 @@ export type RawTransaction = {
   region?: string
 }
 
+export type RawSortField =
+  | 'transaction_id'
+  | 'order_id'
+  | 'customer_id'
+  | 'product_id'
+  | 'quantity'
+  | 'unit_price'
+  | 'order_ts'
+  | 'region'
+
+export type RawSortOrder = 'asc' | 'desc'
+
 export type RawTransactionsResponse = {
   items: RawTransaction[]
   total: number
+  source_total: number
   limit: number
   skip: number
 }

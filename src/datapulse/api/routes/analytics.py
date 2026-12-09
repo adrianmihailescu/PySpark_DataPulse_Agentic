@@ -1,6 +1,8 @@
 """MongoDB-backed analytics endpoints."""
 
-from typing import Any
+import math
+import re
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
@@ -49,14 +51,65 @@ def get_raw_transactions(
     request: Request,
     limit: int = Query(default=25, ge=1, le=100),
     skip: int = Query(default=0, ge=0),
+    search: str = Query(default="", max_length=100),
+    sort_by: Literal[
+        "transaction_id",
+        "order_id",
+        "customer_id",
+        "product_id",
+        "quantity",
+        "unit_price",
+        "order_ts",
+        "region",
+    ] = Query(default="transaction_id"),
+    sort_direction: Literal["asc", "desc"] = Query(default="asc"),
 ) -> dict[str, Any]:
-    """Return one bounded page of raw transaction line records."""
+    """Return one filtered and sorted page of raw transaction line records."""
     collection = request.app.state.mongodb_raw_collection
-    total = collection.count_documents({})
+    search_term = search.strip()
+    query: dict[str, Any] = {}
+    if search_term:
+        pattern = re.escape(search_term)
+        search_fields = (
+            "transaction_id",
+            "order_id",
+            "customer_id",
+            "product_id",
+            "quantity",
+            "unit_price",
+            "order_ts",
+            "region",
+        )
+        matching_values: list[dict[str, Any]] = [
+            {field: {"$regex": pattern, "$options": "i"}} for field in search_fields
+        ]
+        try:
+            numeric_value = float(search_term)
+        except ValueError:
+            pass
+        else:
+            if math.isfinite(numeric_value):
+                matching_values.extend(
+                    ({"quantity": numeric_value}, {"unit_price": numeric_value})
+                )
+        query = {"$or": matching_values}
+
+    total = collection.count_documents(query)
+    source_total = total if not search_term else collection.count_documents({})
+    sort_order = 1 if sort_direction == "asc" else -1
+    sort_fields = [(sort_by, sort_order)]
+    if sort_by != "transaction_id":
+        sort_fields.append(("transaction_id", 1))
     items = list(
-        collection.find({}, {"_id": 0})
-        .sort("transaction_id", 1)
+        collection.find(query, {"_id": 0})
+        .sort(sort_fields)
         .skip(skip)
         .limit(limit)
     )
-    return {"items": items, "total": total, "limit": limit, "skip": skip}
+    return {
+        "items": items,
+        "total": total,
+        "source_total": source_total,
+        "limit": limit,
+        "skip": skip,
+    }
