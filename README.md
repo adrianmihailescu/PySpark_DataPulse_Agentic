@@ -37,18 +37,19 @@ no external AI service or customer data is sent anywhere.
 
 ## Quick start
 
-Create a Python 3.12+ virtual environment and install the project. The script
-prefers Python 3.12, or uses your default Python if it is 3.12 or newer:
+Check that the Python launcher selects Python 3.12 or newer, then create and
+activate a virtual environment and install the project:
 
 ```powershell
-.\start.ps1
-```
-
-Then activate it in your terminal:
-
-```powershell
+py -3 --version
+py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
 ```
+
+If `py -3` selects a Python version older than 3.12, use a version-specific
+launcher such as `py -3.12` or `py -3.14` for the virtual environment command.
 
 Run the sample pipeline:
 
