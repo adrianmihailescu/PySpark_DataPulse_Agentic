@@ -1,49 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import type {
+  Customer,
+  DashboardData,
+  IconName,
+  PageId,
+  Product,
+  RawTransaction,
+  RawTransactionsResponse,
+  RevenueMonth,
+} from './types'
 import './App.css'
-
-type PageId = 'overview' | 'products' | 'customers' | 'raw'
-type RevenueMonth = {
-  month: string
-  revenue: number
-  previous_revenue: number | null
-  change_ratio: number | null
-  is_anomaly: boolean
-  anomaly_direction: 'increase' | 'decrease' | null
-}
-type Product = {
-  product_id: string
-  units_sold: number
-  revenue: number
-}
-type Customer = {
-  customer_id: string
-  revenue: number
-  orders: number
-  transaction_lines: number
-  average_order_value: number
-}
-type RawTransaction = {
-  transaction_id?: string
-  order_id?: string
-  customer_id?: string
-  product_id?: string
-  quantity?: string | number
-  unit_price?: string | number
-  order_ts?: string
-  region?: string
-}
-type RawTransactionsResponse = {
-  items: RawTransaction[]
-  total: number
-  limit: number
-  skip: number
-}
-type DashboardData = {
-  monthlyRevenue: RevenueMonth[]
-  topProducts: Product[]
-  customers: Customer[]
-  rawTransactions: RawTransactionsResponse
-}
 
 const RAW_PAGE_SIZE = 10
 
@@ -60,15 +26,6 @@ const pages: { id: PageId; label: string; icon: IconName }[] = [
   { id: 'products', label: 'Products', icon: 'products' },
   { id: 'customers', label: 'Customers', icon: 'customers' },
 ]
-
-type IconName =
-  | 'overview'
-  | 'products'
-  | 'customers'
-  | 'database'
-  | 'refresh'
-  | 'arrow'
-  | 'spark'
 
 const iconPaths: Record<IconName, ReactNode> = {
   overview: (

@@ -169,6 +169,7 @@ Rejected and duplicate row counts are included in the report.
 config/                   App and Spark defaults
 data/samples/             Small, non-sensitive example input
 docs/images/              Images referenced by Markdown documentation
+frontend/src/types/       Shared TypeScript types for the dashboard
 src/datapulse/
   analytics/              Customer, product, sales, and anomaly analysis
   api/                    FastAPI application and routes
