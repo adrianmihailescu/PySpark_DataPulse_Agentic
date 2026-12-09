@@ -600,6 +600,16 @@
   font-weight: 700;
 }
 
+.insight-item-increase p,
+.insight-item-increase strong {
+  color: #24835c;
+}
+
+.insight-item-decrease p,
+.insight-item-decrease strong {
+  color: #bd4141;
+}
+
 .insight-success {
   display: flex;
   align-items: flex-start;
@@ -629,6 +639,11 @@
 .insight-dot.success {
   background: #43b995;
   box-shadow: 0 0 0 4px #e9f8f2;
+}
+
+.insight-dot.decrease {
+  background: #d65b5b;
+  box-shadow: 0 0 0 4px #fff0f0;
 }
 
 .insight-foot {
@@ -858,6 +873,35 @@ tbody tr:last-child td {
   animation: spin 0.8s linear infinite;
 }
 
+.refresh-loading-panel {
+  background:
+    radial-gradient(ellipse at 50% 25%, #f0f7ff 0, transparent 48%),
+    #fff;
+}
+
+.refresh-progress-track {
+  width: min(250px, 70%);
+  height: 5px;
+  margin-top: 12px;
+  overflow: hidden;
+  background: #e7f0fb;
+  border-radius: 999px;
+}
+
+.refresh-progress-track span {
+  display: block;
+  width: 38%;
+  height: 100%;
+  background: linear-gradient(90deg, #6bb5f2, #397fd0);
+  border-radius: inherit;
+  animation: progress-slide 1.3s ease-in-out infinite alternate;
+}
+
+@keyframes progress-slide {
+  from { transform: translateX(-8%); }
+  to { transform: translateX(170%); }
+}
+
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -948,12 +992,34 @@ tbody tr:last-child td {
 }
 
 .refresh-message {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 16px;
   padding: 11px 14px;
   border: 1px solid #b9dfcd;
   border-radius: 9px;
   color: #176b48;
   background: #ecf8f1;
+}
+
+.refresh-message-close {
+  flex: 0 0 auto;
+  padding: 0 2px;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.refresh-message-close:hover,
+.refresh-message-close:focus-visible {
+  opacity: 1;
 }
 
 .refresh-message-error {

@@ -119,12 +119,25 @@ async function fetchAnalytics<T>(section: string, signal: AbortSignal): Promise<
   return response.json() as Promise<T>
 }
 
-function LoadingPage() {
+function LoadingPage({ refreshing = false }: { refreshing?: boolean }) {
   return (
-    <section className="loading-panel" role="status" aria-live="polite">
+    <section
+      className={`loading-panel${refreshing ? ' refresh-loading-panel' : ''}`}
+      role="status"
+      aria-live="polite"
+    >
       <span className="loading-spinner" aria-hidden="true" />
-      <strong>Please wait</strong>
-      <span>Loading your analytics…</span>
+      <strong>{refreshing ? 'Refreshing your dashboard' : 'Please wait'}</strong>
+      <span>
+        {refreshing
+          ? 'Reading MongoDB records and recalculating your graphs with PySpark…'
+          : 'Loading your analytics…'}
+      </span>
+      {refreshing && (
+        <span className="refresh-progress-track" aria-hidden="true">
+          <span />
+        </span>
+      )}
     </section>
   )
 }
@@ -285,8 +298,19 @@ function OverviewPage({ data }: { data: DashboardData }) {
           {anomalies.length ? (
             <div className="insight-list">
               {anomalies.map((item) => (
-                <div className="insight-item" key={item.month}>
-                  <span className="insight-dot warning" />
+                <div
+                  className={`insight-item${item.anomaly_direction ? ` insight-item-${item.anomaly_direction}` : ''}`}
+                  key={item.month}
+                >
+                  <span
+                    className={`insight-dot ${
+                      item.anomaly_direction === 'increase'
+                        ? 'success'
+                        : item.anomaly_direction === 'decrease'
+                          ? 'decrease'
+                          : 'warning'
+                    }`}
+                  />
                   <p>
                     Revenue {item.anomaly_direction ?? 'changed'} by{' '}
                     <strong>
@@ -761,7 +785,15 @@ function App() {
               className={`refresh-message${refreshMessage.error ? ' refresh-message-error' : ''}`}
               role={refreshMessage.error ? 'alert' : 'status'}
             >
-              {refreshMessage.text}
+              <span>{refreshMessage.text}</span>
+              <button
+                type="button"
+                className="refresh-message-close"
+                aria-label="Dismiss refresh message"
+                onClick={() => setRefreshMessage(null)}
+              >
+                ×
+              </button>
             </div>
           )}
           <div className="page-heading">
@@ -783,7 +815,9 @@ function App() {
             </div>
           </div>
 
-          {loading ? (
+          {updatingGraphs ? (
+            <LoadingPage refreshing />
+          ) : loading ? (
             <LoadingPage />
           ) : error ? (
             <ErrorPage message={error} onRetry={retry} />
