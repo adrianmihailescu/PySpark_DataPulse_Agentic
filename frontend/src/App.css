@@ -1505,6 +1505,51 @@ tbody td {
   font-variant-numeric: tabular-nums;
 }
 
+.filter-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 14px;
+  border: 1px solid #e8eff7;
+  border-radius: 10px;
+  background: #f9fbfe;
+}
+
+.filter-control {
+  display: flex;
+  flex: 0 1 190px;
+  flex-direction: column;
+  gap: 6px;
+  color: #7589a1;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.filter-search {
+  flex: 1 1 210px;
+}
+
+.filter-control input,
+.filter-control select {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid #dfe9f4;
+  border-radius: 7px;
+  color: #405671;
+  background: #fff;
+  font: inherit;
+  font-weight: 450;
+}
+
+.filter-control input:focus-visible,
+.filter-control select:focus-visible {
+  outline: 2px solid #9ac9f5;
+  outline-offset: 1px;
+}
+
 .raw-pagination,
 .raw-pagination > div {
   display: flex;

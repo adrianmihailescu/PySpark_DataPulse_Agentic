@@ -1,10 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type {
   Customer,
+  CustomerSort,
+  CustomerTypeFilter,
   DashboardData,
   IconName,
   PageId,
   Product,
+  ProductSort,
   RawTransaction,
   RawTransactionsResponse,
   RevenueMonth,
@@ -12,6 +15,32 @@ import type {
 import './App.css'
 
 const RAW_PAGE_SIZE = 10
+const CUSTOMER_PAGE_SIZE = 10
+const PRODUCT_PAGE_SIZE = 5
+
+function isCustomerTypeFilter(value: string): value is CustomerTypeFilter {
+  return value === 'all' || value === 'repeat' || value === 'single-order'
+}
+
+function isCustomerSort(value: string): value is CustomerSort {
+  return (
+    value === 'revenue-desc' ||
+    value === 'revenue-asc' ||
+    value === 'orders-desc' ||
+    value === 'average-order-value-desc' ||
+    value === 'customer-asc'
+  )
+}
+
+function isProductSort(value: string): value is ProductSort {
+  return (
+    value === 'units-desc' ||
+    value === 'units-asc' ||
+    value === 'revenue-desc' ||
+    value === 'revenue-asc' ||
+    value === 'product-asc'
+  )
+}
 
 const initialData: DashboardData = {
   monthlyRevenue: [],
@@ -303,13 +332,12 @@ function OverviewPage({ data }: { data: DashboardData }) {
                   key={item.month}
                 >
                   <span
-                    className={`insight-dot ${
-                      item.anomaly_direction === 'increase'
-                        ? 'success'
-                        : item.anomaly_direction === 'decrease'
-                          ? 'decrease'
-                          : 'warning'
-                    }`}
+                    className={`insight-dot ${item.anomaly_direction === 'increase'
+                      ? 'success'
+                      : item.anomaly_direction === 'decrease'
+                        ? 'decrease'
+                        : 'warning'
+                      }`}
                   />
                   <p>
                     Revenue {item.anomaly_direction ?? 'changed'} by{' '}
@@ -356,11 +384,17 @@ function OverviewPage({ data }: { data: DashboardData }) {
 function ProductTable({
   products,
   compact = false,
+  rankOffset = 0,
+  totalUnits,
 }: {
   products: Product[]
   compact?: boolean
+  rankOffset?: number
+  totalUnits?: number
 }) {
   const maxUnits = Math.max(...products.map((product) => product.units_sold), 1)
+  const salesShareTotal =
+    totalUnits ?? products.reduce((sum, product) => sum + product.units_sold, 0)
   if (!products.length) return <p className="empty-note">No product data is available yet.</p>
 
   return (
@@ -379,7 +413,9 @@ function ProductTable({
             <tr key={product.product_id}>
               <td>
                 <span className="product-cell">
-                  <span className={`rank-chip rank-${index + 1}`}>{index + 1}</span>
+                  <span className={`rank-chip rank-${rankOffset + index + 1}`}>
+                    {rankOffset + index + 1}
+                  </span>
                   <span>
                     <strong>{product.product_id}</strong>
                     <small>Product line</small>
@@ -395,7 +431,7 @@ function ProductTable({
                 </span>
               </td>
               <td className="revenue-cell">{decimalCurrency(product.revenue)}</td>
-              {!compact && <td className="share-cell">{((product.units_sold / products.reduce((sum, item) => sum + item.units_sold, 0)) * 100).toFixed(1)}%</td>}
+              {!compact && <td className="share-cell">{((product.units_sold / salesShareTotal) * 100).toFixed(1)}%</td>}
             </tr>
           ))}
         </tbody>
@@ -405,8 +441,35 @@ function ProductTable({
 }
 
 function ProductsPage({ products }: { products: Product[] }) {
+  const [search, setSearch] = useState('')
+  const [sortBy, setSortBy] = useState<ProductSort>('units-desc')
+  const [page, setPage] = useState(0)
   const totalUnits = products.reduce((sum, product) => sum + product.units_sold, 0)
   const totalRevenue = products.reduce((sum, product) => sum + product.revenue, 0)
+  const searchTerm = search.trim().toLowerCase()
+  const filteredProducts = products.filter((product) =>
+    product.product_id.toLowerCase().includes(searchTerm),
+  )
+  const sortedProducts = [...filteredProducts].sort((left, right) => {
+    switch (sortBy) {
+      case 'units-asc':
+        return left.units_sold - right.units_sold || right.revenue - left.revenue
+      case 'revenue-desc':
+        return right.revenue - left.revenue || right.units_sold - left.units_sold
+      case 'revenue-asc':
+        return left.revenue - right.revenue || left.units_sold - right.units_sold
+      case 'product-asc':
+        return left.product_id.localeCompare(right.product_id)
+      case 'units-desc':
+      default:
+        return right.units_sold - left.units_sold || right.revenue - left.revenue
+    }
+  })
+  const pageCount = Math.max(1, Math.ceil(sortedProducts.length / PRODUCT_PAGE_SIZE))
+  const currentPage = Math.min(page, pageCount - 1)
+  const pageOffset = currentPage * PRODUCT_PAGE_SIZE
+  const pageProducts = sortedProducts.slice(pageOffset, pageOffset + PRODUCT_PAGE_SIZE)
+  const filteredUnits = filteredProducts.reduce((sum, product) => sum + product.units_sold, 0)
 
   return (
     <>
@@ -422,19 +485,137 @@ function ProductsPage({ products }: { products: Product[] }) {
             <h2>Product leaderboard</h2>
             <p>Products are ranked by units sold, with revenue as a tie-breaker.</p>
           </div>
-          <span className="period-pill">{products.length} products</span>
+          <span className="period-pill">
+            {sortedProducts.length === products.length
+              ? `${products.length} products`
+              : `${sortedProducts.length} of ${products.length} products`}
+          </span>
         </div>
-        <ProductTable products={products} />
+        {products.length > 0 && (
+          <div className="filter-controls">
+            <label className="filter-control filter-search">
+              <span>Search by product ID</span>
+              <input
+                type="search"
+                placeholder="e.g. p-104"
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.currentTarget.value)
+                  setPage(0)
+                }}
+              />
+            </label>
+            <label className="filter-control">
+              <span>Sort by</span>
+              <select
+                value={sortBy}
+                onChange={(event) => {
+                  const value = event.currentTarget.value
+                  if (isProductSort(value)) {
+                    setSortBy(value)
+                    setPage(0)
+                  }
+                }}
+              >
+                <option value="units-desc">Units sold: high to low</option>
+                <option value="units-asc">Units sold: low to high</option>
+                <option value="revenue-desc">Revenue: high to low</option>
+                <option value="revenue-asc">Revenue: low to high</option>
+                <option value="product-asc">Product ID: A to Z</option>
+              </select>
+            </label>
+          </div>
+        )}
+        {sortedProducts.length ? (
+          <>
+            <ProductTable
+              products={pageProducts}
+              rankOffset={pageOffset}
+              totalUnits={filteredUnits}
+            />
+            {sortedProducts.length > PRODUCT_PAGE_SIZE && (
+              <div className="raw-pagination">
+                <span>
+                  Showing {pageOffset + 1}–{Math.min(pageOffset + PRODUCT_PAGE_SIZE, sortedProducts.length)} of {sortedProducts.length.toLocaleString()} products
+                </span>
+                <div>
+                  <button
+                    className="pagination-button"
+                    onClick={() => setPage(Math.max(0, currentPage - 1))}
+                    disabled={currentPage === 0}
+                    aria-label="Previous product page"
+                  >
+                    Previous
+                  </button>
+                  <span className="page-count">
+                    Page {currentPage + 1} of {pageCount}
+                  </span>
+                  <button
+                    className="pagination-button"
+                    onClick={() => setPage(Math.min(pageCount - 1, currentPage + 1))}
+                    disabled={currentPage >= pageCount - 1}
+                    aria-label="Next product page"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
+        ) : (
+          <p className="empty-note">
+            {products.length
+              ? 'No products match this search.'
+              : 'No product data is available yet.'}
+          </p>
+        )}
       </section>
     </>
   )
 }
 
 function CustomersPage({ customers }: { customers: Customer[] }) {
+  const [page, setPage] = useState(0)
+  const [customerSearch, setCustomerSearch] = useState('')
+  const [customerTypeFilter, setCustomerTypeFilter] = useState<CustomerTypeFilter>('all')
+  const [customerSort, setCustomerSort] = useState<CustomerSort>('revenue-desc')
   const totalOrders = customers.reduce((sum, customer) => sum + customer.orders, 0)
   const repeatCustomers = customers.filter((customer) => customer.orders > 1).length
   const totalRevenue = customers.reduce((sum, customer) => sum + customer.revenue, 0)
   const averageSpend = customers.length ? totalRevenue / customers.length : 0
+  const searchTerm = customerSearch.trim().toLowerCase()
+  const filteredCustomers = customers.filter((customer) => {
+    const matchesSearch = customer.customer_id.toLowerCase().includes(searchTerm)
+    const matchesType =
+      customerTypeFilter === 'all' ||
+      (customerTypeFilter === 'repeat' && customer.orders > 1) ||
+      (customerTypeFilter === 'single-order' && customer.orders <= 1)
+    return matchesSearch && matchesType
+  })
+  const sortedCustomers = [...filteredCustomers].sort((left, right) => {
+    switch (customerSort) {
+      case 'revenue-asc':
+        return left.revenue - right.revenue || left.customer_id.localeCompare(right.customer_id)
+      case 'orders-desc':
+        return right.orders - left.orders || left.customer_id.localeCompare(right.customer_id)
+      case 'average-order-value-desc':
+        return (
+          right.average_order_value - left.average_order_value ||
+          left.customer_id.localeCompare(right.customer_id)
+        )
+      case 'customer-asc':
+        return left.customer_id.localeCompare(right.customer_id)
+      case 'revenue-desc':
+      default:
+        return right.revenue - left.revenue || left.customer_id.localeCompare(right.customer_id)
+    }
+  })
+  const pageCount = Math.max(1, Math.ceil(sortedCustomers.length / CUSTOMER_PAGE_SIZE))
+  const currentPage = Math.min(page, pageCount - 1)
+  const pageOffset = currentPage * CUSTOMER_PAGE_SIZE
+  const visibleCustomers = sortedCustomers.slice(pageOffset, pageOffset + CUSTOMER_PAGE_SIZE)
+  const firstCustomer = sortedCustomers.length ? pageOffset + 1 : 0
+  const lastCustomer = Math.min(pageOffset + CUSTOMER_PAGE_SIZE, sortedCustomers.length)
 
   return (
     <>
@@ -450,45 +631,135 @@ function CustomersPage({ customers }: { customers: Customer[] }) {
             <h2>Customer activity</h2>
             <p>Spend, completed orders, and average order value by customer.</p>
           </div>
-          <span className="period-pill">{customers.length} customers</span>
+          <span className="period-pill">
+            {sortedCustomers.length === customers.length
+              ? `${customers.length} customers`
+              : `${sortedCustomers.length} of ${customers.length} customers`}
+          </span>
         </div>
-        {customers.length ? (
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Customer</th>
-                  <th>Orders</th>
-                  <th>Transaction lines</th>
-                  <th>Total spend</th>
-                  <th>Avg. order value</th>
-                </tr>
-              </thead>
-              <tbody>
-                {customers.map((customer, index) => (
-                  <tr key={customer.customer_id}>
-                    <td>
-                      <span className="product-cell">
-                        <span className={`avatar avatar-${index % 5}`}>{customer.customer_id.slice(-1).toUpperCase()}</span>
-                        <span>
-                          <strong>{customer.customer_id}</strong>
-                          <small>
-                            {customer.orders > 1 ? 'Repeat customer' : 'Single-order customer'}
-                          </small>
-                        </span>
-                      </span>
-                    </td>
-                    <td>{customer.orders}</td>
-                    <td>{customer.transaction_lines}</td>
-                    <td className="revenue-cell">{decimalCurrency(customer.revenue)}</td>
-                    <td>{decimalCurrency(customer.average_order_value)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        {customers.length > 0 && (
+          <div className="filter-controls">
+            <label className="filter-control filter-search">
+              <span>Search by ID</span>
+              <input
+                type="search"
+                placeholder="e.g. c-105"
+                value={customerSearch}
+                onChange={(event) => {
+                  setCustomerSearch(event.target.value)
+                  setPage(0)
+                }}
+              />
+            </label>
+            <label className="filter-control">
+              <span>Customer type</span>
+              <select
+                value={customerTypeFilter}
+                onChange={(event) => {
+                  const value = event.currentTarget.value
+                  if (isCustomerTypeFilter(value)) {
+                    setCustomerTypeFilter(value)
+                    setPage(0)
+                  }
+                }}
+              >
+                <option value="all">All customers</option>
+                <option value="repeat">Repeat customers</option>
+                <option value="single-order">Single-order customers</option>
+              </select>
+            </label>
+            <label className="filter-control">
+              <span>Sort by</span>
+              <select
+                value={customerSort}
+                onChange={(event) => {
+                  const value = event.currentTarget.value
+                  if (isCustomerSort(value)) {
+                    setCustomerSort(value)
+                    setPage(0)
+                  }
+                }}
+              >
+                <option value="revenue-desc">Spend: high to low</option>
+                <option value="revenue-asc">Spend: low to high</option>
+                <option value="orders-desc">Orders: most to fewest</option>
+                <option value="average-order-value-desc">Average order: high to low</option>
+                <option value="customer-asc">Customer ID: A to Z</option>
+              </select>
+            </label>
           </div>
+        )}
+        {sortedCustomers.length ? (
+          <>
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Customer</th>
+                    <th>Orders</th>
+                    <th>Transaction lines</th>
+                    <th>Total spend</th>
+                    <th>Avg. order value</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleCustomers.map((customer, index) => (
+                    <tr key={customer.customer_id}>
+                      <td>
+                        <span className="product-cell">
+                          <span className={`avatar avatar-${(pageOffset + index) % 5}`}>{customer.customer_id.slice(-1).toUpperCase()}</span>
+                          <span>
+                            <strong>{customer.customer_id}</strong>
+                            <small>
+                              {customer.orders > 1 ? 'Repeat customer' : 'Single-order customer'}
+                            </small>
+                          </span>
+                        </span>
+                      </td>
+                      <td>{customer.orders}</td>
+                      <td>{customer.transaction_lines}</td>
+                      <td className="revenue-cell">{decimalCurrency(customer.revenue)}</td>
+                      <td>{decimalCurrency(customer.average_order_value)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {sortedCustomers.length > CUSTOMER_PAGE_SIZE && (
+              <div className="raw-pagination">
+                <span>
+                  Showing {firstCustomer}–{lastCustomer} of {sortedCustomers.length.toLocaleString()} customers
+                </span>
+                <div>
+                  <button
+                    className="pagination-button"
+                    onClick={() => setPage(Math.max(0, currentPage - 1))}
+                    disabled={currentPage === 0}
+                    aria-label="Previous customer page"
+                  >
+                    Previous
+                  </button>
+                  <span className="page-count">
+                    Page {currentPage + 1} of {pageCount}
+                  </span>
+                  <button
+                    className="pagination-button"
+                    onClick={() => setPage(Math.min(pageCount - 1, currentPage + 1))}
+                    disabled={currentPage >= pageCount - 1}
+                    aria-label="Next customer page"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
         ) : (
-          <p className="empty-note">No customer data is available yet.</p>
+          <p className="empty-note">
+            {customers.length
+              ? 'No customers match these filters.'
+              : 'No customer data is available yet.'}
+          </p>
         )}
       </section>
     </>

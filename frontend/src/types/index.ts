@@ -23,6 +23,22 @@ export type Customer = {
   average_order_value: number
 }
 
+export type CustomerTypeFilter = 'all' | 'repeat' | 'single-order'
+
+export type CustomerSort =
+  | 'revenue-desc'
+  | 'revenue-asc'
+  | 'orders-desc'
+  | 'average-order-value-desc'
+  | 'customer-asc'
+
+export type ProductSort =
+  | 'units-desc'
+  | 'units-asc'
+  | 'revenue-desc'
+  | 'revenue-asc'
+  | 'product-asc'
+
 export type RawTransaction = {
   transaction_id?: string
   order_id?: string

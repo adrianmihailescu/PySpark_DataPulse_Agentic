@@ -104,9 +104,14 @@ npm run dev
 
 Open the Vite URL printed in the terminal (normally `http://localhost:5173`).
 The dashboard loads the overview, product rankings, customer metrics, and
-paginated raw transaction records from the API. It displays a loading state
-for each page and an error with a retry action if the API is unavailable. The
-Vite development server proxies analytics requests to `http://127.0.0.1:8000`.
+paginated raw transaction records from the API. The customer activity table
+shows 10 customers per page and supports filtering by customer ID or customer
+type and sorting by spend, orders, average order value, or customer ID. The
+product leaderboard supports product-ID search, sorting by units, revenue, or
+ID, and displays five products per page from the returned top-products list.
+The dashboard displays a loading state for each page and an error with a retry
+action if the API is unavailable. The Vite development server proxies analytics
+requests to `http://127.0.0.1:8000`.
 
 ### Updating graphs after MongoDB changes
 
