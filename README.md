@@ -168,6 +168,7 @@ Rejected and duplicate row counts are included in the report.
   copilot-instructions.md Repository-wide Copilot guidance
 config/                   App and Spark defaults
 data/samples/             Small, non-sensitive example input
+docs/images/              Images referenced by Markdown documentation
 src/datapulse/
   analytics/              Customer, product, sales, and anomaly analysis
   api/                    FastAPI application and routes
@@ -178,12 +179,20 @@ src/datapulse/
 scripts/                  Sample data and pipeline helper commands
 tests/                    Focused unit tests
 ```
-
 ## Configuration
 
 Defaults are in `config/app.yaml` and `config/spark.yaml`. Environment variables
 override MongoDB settings; see `.env.example`. The pipeline can be run entirely
 without MongoDB. Spark runs in local mode by default.
+
+Raw data
+![alt text](docs/images/image1.png)
+
+Overview
+![alt text](docs/images/image2.png)
+
+Update graphs
+![alt text](docs/images/image3.png)
 
 ## Next steps
 
@@ -192,7 +201,3 @@ without MongoDB. Spark runs in local mode by default.
 - Replace local Spark with a configured cluster for larger workloads.
 - Add authentication and authorization before exposing the API.
 - Add an approved model provider only if AI-generated explanations are needed.
-
-## License
-
-This project is provided under the MIT License. See [LICENSE](LICENSE).
