@@ -1,0 +1,9 @@
+app:
+  name: DataPulse
+  environment: local
+mongodb:
+  uri: mongodb://localhost:27017
+  database: datapulse
+  raw_collection: raw_transactions
+  clean_collection: clean_transactions
+  analytics_collection: analytics

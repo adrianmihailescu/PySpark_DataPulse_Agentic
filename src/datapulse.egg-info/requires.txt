@@ -1,0 +1,9 @@
+fastapi<1,>=0.115
+pydantic-settings<3,>=2.6
+pymongo<5,>=4.10
+pyspark<5,>=4
+PyYAML<7,>=6
+uvicorn[standard]<1,>=0.34
+
+[dev]
+pytest<9,>=8

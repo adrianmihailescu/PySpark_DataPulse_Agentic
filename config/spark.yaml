@@ -1,0 +1,4 @@
+spark:
+  app_name: datapulse-ecommerce-analytics
+  master: local[*]
+  log_level: WARN
