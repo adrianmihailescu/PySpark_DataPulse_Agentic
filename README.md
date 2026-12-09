@@ -56,6 +56,9 @@ Run the sample pipeline:
 python -m datapulse.main --input data/samples/transactions.csv --output data/processed/report.json
 ```
 
+The checked-in synthetic fixture contains 60 transaction lines, enough to
+explore the raw-data pager.
+
 The report contains monthly revenue and revenue changes, best-selling products,
 customer metrics, and data-quality counts. The first Spark run may take a few
 seconds to start the local JVM.
@@ -81,6 +84,9 @@ Copy-Item .env.example .env
 python -m datapulse.main --input data/samples/transactions.csv --output data/processed/report.json --write-mongodb
 ```
 
+The `--write-mongodb` option replaces the configured raw, clean, and analytics
+collections with the current pipeline run.
+
 Start the API:
 
 ```powershell
@@ -96,15 +102,42 @@ npm run dev
 ```
 
 Open the Vite URL printed in the terminal (normally `http://localhost:5173`).
-The dashboard loads the overview, product rankings, and customer metrics from
-the API. It displays a loading state for each page and an error with a retry
-action if the API is unavailable. The Vite development server proxies analytics
-requests to `http://127.0.0.1:8000`.
+The dashboard loads the overview, product rankings, customer metrics, and
+paginated raw transaction records from the API. It displays a loading state
+for each page and an error with a retry action if the API is unavailable. The
+Vite development server proxies analytics requests to `http://127.0.0.1:8000`.
+
+### Updating graphs after MongoDB changes
+
+The dashboard does not watch MongoDB continuously. If you add, edit, or remove
+documents directly in the `raw_transactions` collection, the charts continue to
+show the previous analytics until you request a refresh:
+
+1. Keep the FastAPI server running and open the dashboard.
+2. Click **Update graphs**. The button shows an updating spinner while the work
+   runs.
+3. The dashboard sends `POST /analytics/refresh` to FastAPI. The API streams
+   documents from `raw_transactions` into a temporary JSONL file, then runs the
+   PySpark cleaning, validation, revenue, monthly, product, customer, and
+   anomaly calculations.
+4. On success, the API replaces the derived `clean_transactions` and
+   `analytics` collections. It does **not** overwrite or change
+   `raw_transactions`, so your direct database edits are preserved.
+5. The dashboard reloads the page's data and reports how many raw records were
+   processed. If the collection is empty or the pipeline fails, the dashboard
+   shows an error instead.
+
+This refresh is synchronous and intended for local development; keep the API
+available until it finishes. Larger deployments should run refresh work in a
+background worker.
 
 The API docs are available at `http://127.0.0.1:8000/docs`. Endpoints include
-`/health`, `/analytics/monthly-revenue`, `/analytics/top-products`, and
-`/analytics/customers`. Analytics endpoints read the collections populated by
-the `--write-mongodb` pipeline option.
+`/health`, `/analytics/monthly-revenue`, `/analytics/top-products`,
+`/analytics/customers`, `/analytics/raw-transactions`, and
+`POST /analytics/refresh`. The raw endpoint supports bounded pagination with
+`limit` (1–100, default 25) and `skip` query parameters. Analytics endpoints
+read the collections populated by the `--write-mongodb` pipeline option or
+refreshed from MongoDB's raw collection.
 
 ## Input data contract
 

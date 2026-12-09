@@ -19,6 +19,9 @@ async def lifespan(app: FastAPI):
     app.state.mongodb_collection = client[settings.mongodb_database][
         settings.mongodb_analytics_collection
     ]
+    app.state.mongodb_raw_collection = client[settings.mongodb_database][
+        settings.mongodb_raw_collection
+    ]
     yield
     client.close()
 

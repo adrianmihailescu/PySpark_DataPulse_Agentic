@@ -2,12 +2,16 @@
 
 import argparse
 import logging
+from datetime import datetime, timezone
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 from datapulse.analytics.anomaly_detection import detect_revenue_anomalies
 from datapulse.config import load_settings
 from datapulse.ingestion.csv_loader import load_csv
+from datapulse.ingestion.json_loader import load_json
+from datapulse.ingestion.mongodb_loader import export_collection_to_jsonl
 from datapulse.processing.aggregations import (
     customer_metrics,
     monthly_revenue,
@@ -47,17 +51,75 @@ def run_pipeline(
         if write_mongodb:
             client = create_mongodb_client(settings.mongodb_uri)
             database = client[settings.mongodb_database]
-            save_dataframe(database[settings.mongodb_raw_collection], raw)
-            save_dataframe(database[settings.mongodb_clean_collection], enriched)
+            save_dataframe(
+                database[settings.mongodb_raw_collection], raw, settings.mongodb_uri
+            )
+            save_dataframe(
+                database[settings.mongodb_clean_collection],
+                enriched,
+                settings.mongodb_uri,
+            )
             save_analytics(
                 database[settings.mongodb_analytics_collection],
                 monthly,
                 products,
                 customers,
+                settings.mongodb_uri,
             )
             logger.info("Stored raw, clean, and analytics data in MongoDB")
         logger.info("Data quality: %s", quality_counts(accepted, rejected))
         return report
+    finally:
+        if client is not None:
+            client.close()
+        spark.stop()
+
+
+def refresh_mongodb_analytics() -> dict[str, Any]:
+    """Recompute analytics from raw MongoDB transactions using local Spark."""
+    settings = load_settings()
+    spark = create_spark_session()
+    client = None
+    try:
+        client = create_mongodb_client(settings.mongodb_uri)
+        database = client[settings.mongodb_database]
+        with TemporaryDirectory(prefix="datapulse-refresh-") as temporary_directory:
+            raw_path = Path(temporary_directory) / "raw-transactions.jsonl"
+            source_rows = export_collection_to_jsonl(
+                database[settings.mongodb_raw_collection], raw_path
+            )
+            if source_rows == 0:
+                raise ValueError("The raw transactions collection is empty.")
+
+            raw = load_json(spark, raw_path)
+            accepted, rejected = clean_transactions(raw)
+            enriched = add_revenue(accepted)
+            monthly = detect_revenue_anomalies(monthly_revenue(enriched))
+            products = top_products(enriched)
+            customers = customer_metrics(enriched)
+            quality = quality_counts(accepted, rejected)
+
+            save_dataframe(
+                database[settings.mongodb_clean_collection],
+                enriched,
+                settings.mongodb_uri,
+            )
+            save_analytics(
+                database[settings.mongodb_analytics_collection],
+                monthly,
+                products,
+                customers,
+                settings.mongodb_uri,
+            )
+
+            return {
+                "source_rows": source_rows,
+                **quality,
+                "monthly_points": monthly.count(),
+                "products": products.count(),
+                "customers": customers.count(),
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }
     finally:
         if client is not None:
             client.close()

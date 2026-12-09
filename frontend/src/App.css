@@ -926,6 +926,46 @@ tbody tr:last-child td {
   background: #347bc8;
 }
 
+.button:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+.update-graphs-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.button-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgb(255 255 255 / 45%);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+}
+
+.refresh-message {
+  margin-bottom: 16px;
+  padding: 11px 14px;
+  border: 1px solid #b9dfcd;
+  border-radius: 9px;
+  color: #176b48;
+  background: #ecf8f1;
+}
+
+.refresh-message-error {
+  border-color: #efc3c3;
+  color: #a33131;
+  background: #fff1f1;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
 .empty-note {
   margin: 28px 0;
   color: #8d9bad;
@@ -1238,11 +1278,11 @@ tbody tr:last-child td {
 }
 
 .stat-detail {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .panel-heading .eyebrow {
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .panel-heading h2 {
@@ -1250,23 +1290,23 @@ tbody tr:last-child td {
 }
 
 .panel-heading p {
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .period-pill,
 .insight-badge,
 .muted-caption {
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .chart-y-labels,
 .chart-month {
-  font-size: 10px;
+  font-size: 14px;
 }
 
 .insight-item p,
 .insight-success p {
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .insight-success strong {
@@ -1274,28 +1314,28 @@ tbody tr:last-child td {
 }
 
 .insight-foot {
-  font-size: 10px;
+  font-size: 12px;
 }
 
 thead th {
-  font-size: 10px;
+  font-size: 12px;
 }
 
 tbody td {
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .product-cell strong {
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .product-cell small {
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .rank-chip,
 .avatar {
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .loading-panel strong {
@@ -1324,7 +1364,7 @@ tbody td {
 }
 
 .page-footer {
-  font-size: 10px;
+  font-size: 11px;
 }
 
 @media (max-width: 620px) {
@@ -1351,5 +1391,100 @@ tbody td {
   .chart-month,
   .page-footer {
     font-size: 9px;
+  }
+
+  .chart-y-labels,
+  .chart-month {
+    font-size: 12px;
+  }
+}
+
+.table-panel .panel-heading .eyebrow {
+  font-size: 13px;
+}
+
+.table-panel .panel-heading h2 {
+  font-size: 23px;
+}
+
+.table-panel .muted-caption {
+  font-size: 14px;
+}
+
+.table-panel thead th {
+  font-size: 13px;
+}
+
+.table-panel tbody td {
+  font-size: 16px;
+}
+
+.table-panel .product-cell strong {
+  font-size: 16px;
+}
+
+.table-panel .product-cell small {
+  font-size: 14px;
+}
+
+.table-panel .rank-chip {
+  font-size: 14px;
+}
+
+.raw-data-table {
+  min-width: 900px;
+}
+
+.raw-data-table tbody td {
+  font-variant-numeric: tabular-nums;
+}
+
+.raw-pagination,
+.raw-pagination > div {
+  display: flex;
+  align-items: center;
+}
+
+.raw-pagination {
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 14px 2px 3px;
+  color: #788ca4;
+  border-top: 1px solid #edf2f8;
+  font-size: 14px;
+}
+
+.raw-pagination > div {
+  gap: 12px;
+}
+
+.page-count {
+  color: #8293a8;
+  font-size: 13px;
+}
+
+.pagination-button {
+  padding: 7px 10px;
+  color: #427ebd;
+  background: #f0f7ff;
+  border: 1px solid #e0edfb;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.pagination-button:disabled {
+  color: #a9b5c3;
+  background: #f7f9fc;
+  border-color: #edf1f5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 620px) {
+  .raw-pagination {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }

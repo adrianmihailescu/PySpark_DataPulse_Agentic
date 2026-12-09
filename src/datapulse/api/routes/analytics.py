@@ -1,6 +1,10 @@
 """MongoDB-backed analytics endpoints."""
 
-from fastapi import APIRouter, Request
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, Query, Request
+
+from datapulse.main import refresh_mongodb_analytics
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
@@ -29,3 +33,30 @@ def get_top_products(request: Request) -> list[dict]:
 def get_customer_metrics(request: Request) -> list[dict]:
     """Return stored customer aggregates."""
     return _documents(request, "customers")
+
+
+@router.post("/refresh")
+def refresh_analytics() -> dict[str, Any]:
+    """Recompute clean transactions and analytics from MongoDB raw data."""
+    try:
+        return refresh_mongodb_analytics()
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@router.get("/raw-transactions")
+def get_raw_transactions(
+    request: Request,
+    limit: int = Query(default=25, ge=1, le=100),
+    skip: int = Query(default=0, ge=0),
+) -> dict[str, Any]:
+    """Return one bounded page of raw transaction line records."""
+    collection = request.app.state.mongodb_raw_collection
+    total = collection.count_documents({})
+    items = list(
+        collection.find({}, {"_id": 0})
+        .sort("transaction_id", 1)
+        .skip(skip)
+        .limit(limit)
+    )
+    return {"items": items, "total": total, "limit": limit, "skip": skip}

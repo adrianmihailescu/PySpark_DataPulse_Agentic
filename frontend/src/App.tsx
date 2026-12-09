@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import './App.css'
 
-type PageId = 'overview' | 'products' | 'customers'
+type PageId = 'overview' | 'products' | 'customers' | 'raw'
 type RevenueMonth = {
   month: string
   revenue: number
@@ -22,25 +22,53 @@ type Customer = {
   transaction_lines: number
   average_order_value: number
 }
+type RawTransaction = {
+  transaction_id?: string
+  order_id?: string
+  customer_id?: string
+  product_id?: string
+  quantity?: string | number
+  unit_price?: string | number
+  order_ts?: string
+  region?: string
+}
+type RawTransactionsResponse = {
+  items: RawTransaction[]
+  total: number
+  limit: number
+  skip: number
+}
 type DashboardData = {
   monthlyRevenue: RevenueMonth[]
   topProducts: Product[]
   customers: Customer[]
+  rawTransactions: RawTransactionsResponse
 }
+
+const RAW_PAGE_SIZE = 10
 
 const initialData: DashboardData = {
   monthlyRevenue: [],
   topProducts: [],
   customers: [],
+  rawTransactions: { items: [], total: 0, limit: RAW_PAGE_SIZE, skip: 0 },
 }
 
 const pages: { id: PageId; label: string; icon: IconName }[] = [
+  { id: 'raw', label: 'Raw data', icon: 'database' },
   { id: 'overview', label: 'Overview', icon: 'overview' },
   { id: 'products', label: 'Products', icon: 'products' },
   { id: 'customers', label: 'Customers', icon: 'customers' },
 ]
 
-type IconName = 'overview' | 'products' | 'customers' | 'refresh' | 'arrow' | 'spark'
+type IconName =
+  | 'overview'
+  | 'products'
+  | 'customers'
+  | 'database'
+  | 'refresh'
+  | 'arrow'
+  | 'spark'
 
 const iconPaths: Record<IconName, ReactNode> = {
   overview: (
@@ -62,6 +90,13 @@ const iconPaths: Record<IconName, ReactNode> = {
       <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
       <circle cx="10" cy="7" r="4" />
       <path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+    </>
+  ),
+  database: (
+    <>
+      <ellipse cx="12" cy="5" rx="8" ry="3" />
+      <path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5" />
+      <path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
     </>
   ),
   refresh: (
@@ -456,7 +491,9 @@ function CustomersPage({ customers }: { customers: Customer[] }) {
                         <span className={`avatar avatar-${index % 5}`}>{customer.customer_id.slice(-1).toUpperCase()}</span>
                         <span>
                           <strong>{customer.customer_id}</strong>
-                          <small>{customer.orders > 1 ? 'Repeat customer' : 'New customer'}</small>
+                          <small>
+                            {customer.orders > 1 ? 'Repeat customer' : 'Single-order customer'}
+                          </small>
                         </span>
                       </span>
                     </td>
@@ -477,12 +514,130 @@ function CustomersPage({ customers }: { customers: Customer[] }) {
   )
 }
 
+function RawDataPage({
+  data,
+  onPageChange,
+}: {
+  data: RawTransactionsResponse
+  onPageChange: (skip: number) => void
+}) {
+  const firstRecord = data.total === 0 ? 0 : data.skip + 1
+  const lastRecord = Math.min(data.skip + data.items.length, data.total)
+  const pageNumber = Math.floor(data.skip / data.limit) + 1
+  const pageCount = Math.max(1, Math.ceil(data.total / data.limit))
+  const columns: { key: keyof RawTransaction; label: string }[] = [
+    { key: 'transaction_id', label: 'Transaction ID' },
+    { key: 'order_id', label: 'Order ID' },
+    { key: 'customer_id', label: 'Customer' },
+    { key: 'product_id', label: 'Product' },
+    { key: 'quantity', label: 'Quantity' },
+    { key: 'unit_price', label: 'Unit price' },
+    { key: 'order_ts', label: 'Order date' },
+    { key: 'region', label: 'Region' },
+  ]
+
+  return (
+    <>
+      <section className="stats-grid stats-grid-three">
+        <StatCard
+          label="Raw transactions"
+          value={data.total.toLocaleString()}
+          detail="Source product-line records"
+          icon="database"
+          accent="blue"
+        />
+        <StatCard
+          label="Rows on this page"
+          value={data.items.length.toString()}
+          detail={`Up to ${data.limit} records at a time`}
+          icon="overview"
+          accent="violet"
+        />
+        <StatCard
+          label="Source"
+          value="MongoDB"
+          detail="Raw transactions collection"
+          icon="products"
+          accent="mint"
+        />
+      </section>
+
+      <section className="panel table-panel full-table-panel raw-table-panel">
+        <div className="panel-heading table-heading">
+          <div>
+            <span className="eyebrow">INGESTED RECORDS</span>
+            <h2>Raw transaction data</h2>
+            <p>Original product-line records before cleaning and aggregation.</p>
+          </div>
+          <span className="period-pill">{data.total.toLocaleString()} records</span>
+        </div>
+        {data.items.length ? (
+          <div className="table-scroll">
+            <table className="raw-data-table">
+              <thead>
+                <tr>
+                  {columns.map((column) => <th key={column.key}>{column.label}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map((record, index) => (
+                  <tr key={record.transaction_id ?? `${record.order_id}-${index}`}>
+                    {columns.map((column) => {
+                      const value = record[column.key]
+                      return (
+                        <td key={column.key}>
+                          {value === undefined || value === null || value === '' ? '—' : value}
+                        </td>
+                      )
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="empty-note">No raw transactions are available yet. Run the pipeline with MongoDB enabled.</p>
+        )}
+        <div className="raw-pagination">
+          <span>
+            Showing {firstRecord}–{lastRecord} of {data.total.toLocaleString()} records
+          </span>
+          <div>
+            <button
+              className="pagination-button"
+              onClick={() => onPageChange(Math.max(0, data.skip - data.limit))}
+              disabled={data.skip === 0}
+              aria-label="Previous raw data page"
+            >
+              Previous
+            </button>
+            <span className="page-count">
+              Page {data.total === 0 ? 0 : pageNumber} of {data.total === 0 ? 0 : pageCount}
+            </span>
+            <button
+              className="pagination-button"
+              onClick={() => onPageChange(data.skip + data.limit)}
+              disabled={data.skip + data.limit >= data.total}
+              aria-label="Next raw data page"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      </section>
+    </>
+  )
+}
+
 function App() {
   const [page, setPage] = useState<PageId>('overview')
   const [data, setData] = useState<DashboardData>(initialData)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [updatingGraphs, setUpdatingGraphs] = useState(false)
+  const [refreshMessage, setRefreshMessage] = useState<{ text: string; error: boolean } | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
+  const [rawOffset, setRawOffset] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -495,13 +650,19 @@ function App() {
             fetchAnalytics<Product[]>('top-products', controller.signal),
             fetchAnalytics<Customer[]>('customers', controller.signal),
           ])
-          setData({ monthlyRevenue, topProducts, customers })
+          setData((current) => ({ ...current, monthlyRevenue, topProducts, customers }))
         } else if (page === 'products') {
           const topProducts = await fetchAnalytics<Product[]>('top-products', controller.signal)
           setData((current) => ({ ...current, topProducts }))
-        } else {
+        } else if (page === 'customers') {
           const customers = await fetchAnalytics<Customer[]>('customers', controller.signal)
           setData((current) => ({ ...current, customers }))
+        } else {
+          const rawTransactions = await fetchAnalytics<RawTransactionsResponse>(
+            `raw-transactions?limit=${RAW_PAGE_SIZE}&skip=${rawOffset}`,
+            controller.signal,
+          )
+          setData((current) => ({ ...current, rawTransactions }))
         }
       } catch (reason) {
         if (!controller.signal.aborted) {
@@ -514,7 +675,7 @@ function App() {
 
     void loadPage()
     return () => controller.abort()
-  }, [page, refreshKey])
+  }, [page, refreshKey, rawOffset])
 
   const pageTitle = pages.find((item) => item.id === page)?.label ?? 'Overview'
   const [today] = useState(() =>
@@ -537,6 +698,39 @@ function App() {
     setLoading(true)
     setError(null)
     setPage(nextPage)
+  }
+  const changeRawPage = (skip: number) => {
+    setLoading(true)
+    setError(null)
+    setRawOffset(skip)
+  }
+  const updateGraphs = async () => {
+    setUpdatingGraphs(true)
+    setRefreshMessage(null)
+    try {
+      const response = await fetch('/api/analytics/refresh', { method: 'POST' })
+      if (!response.ok) {
+        const detail = (await response.json().catch(() => null)) as { detail?: string } | null
+        throw new Error(
+          detail?.detail ?? `Graph update failed (${response.status} ${response.statusText}).`,
+        )
+      }
+      const result = (await response.json()) as { source_rows: number }
+      setRefreshMessage({
+        text: `Graphs updated from ${result.source_rows.toLocaleString()} raw records.`,
+        error: false,
+      })
+      setLoading(true)
+      setError(null)
+      setRefreshKey((value) => value + 1)
+    } catch (reason) {
+      setRefreshMessage({
+        text: reason instanceof Error ? reason.message : 'Graph update failed unexpectedly.',
+        error: true,
+      })
+    } finally {
+      setUpdatingGraphs(false)
+    }
   }
 
   return (
@@ -586,11 +780,33 @@ function App() {
             <button className="icon-button" onClick={retry} aria-label="Refresh dashboard" title="Refresh dashboard">
               <Icon name="refresh" size={17} />
             </button>
+            <button
+              className="button button-primary update-graphs-button"
+              onClick={() => void updateGraphs()}
+              disabled={updatingGraphs}
+            >
+              {updatingGraphs ? (
+                <>
+                  <span className="button-spinner" aria-hidden="true" />
+                  Updating…
+                </>
+              ) : (
+                'Update graphs'
+              )}
+            </button>
             <div className="user-avatar" aria-label="DataPulse workspace">DP</div>
           </div>
         </header>
 
         <div className="page-content">
+          {refreshMessage && (
+            <div
+              className={`refresh-message${refreshMessage.error ? ' refresh-message-error' : ''}`}
+              role={refreshMessage.error ? 'alert' : 'status'}
+            >
+              {refreshMessage.text}
+            </div>
+          )}
           <div className="page-heading">
             <div>
               <span className="eyebrow">ECOMMERCE ANALYTICS</span>
@@ -600,7 +816,9 @@ function App() {
                   ? 'Here’s what’s happening across your store.'
                   : page === 'products'
                     ? 'See which products are driving sales.'
-                    : 'Understand customer value and purchase activity.'}
+                    : page === 'customers'
+                      ? 'Understand customer value and purchase activity.'
+                      : 'Browse original product-line records from your source collection.'}
               </p>
             </div>
             <div className="heading-decoration" aria-hidden="true">
@@ -616,8 +834,10 @@ function App() {
             <OverviewPage data={data} />
           ) : page === 'products' ? (
             <ProductsPage products={data.topProducts} />
-          ) : (
+          ) : page === 'customers' ? (
             <CustomersPage customers={data.customers} />
+          ) : (
+            <RawDataPage data={data.rawTransactions} onPageChange={changeRawPage} />
           )}
 
           <footer className="page-footer">
