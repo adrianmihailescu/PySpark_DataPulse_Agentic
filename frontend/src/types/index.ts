@@ -26,11 +26,16 @@ export type Customer = {
 export type CustomerTypeFilter = 'all' | 'repeat' | 'single-order'
 
 export type CustomerSort =
+  | 'customer-asc'
+  | 'customer-desc'
+  | 'orders-asc'
   | 'revenue-desc'
   | 'revenue-asc'
   | 'orders-desc'
+  | 'lines-asc'
+  | 'lines-desc'
+  | 'average-order-value-asc'
   | 'average-order-value-desc'
-  | 'customer-asc'
 
 export type ProductSort =
   | 'units-desc'
@@ -38,6 +43,13 @@ export type ProductSort =
   | 'revenue-desc'
   | 'revenue-asc'
   | 'product-asc'
+  | 'product-desc'
+  | 'share-asc'
+  | 'share-desc'
+
+export type ProductSortField = 'units' | 'revenue' | 'product' | 'share'
+
+export type SortDirection = 'ascending' | 'descending' | 'none'
 
 export type RawTransaction = {
   transaction_id?: string

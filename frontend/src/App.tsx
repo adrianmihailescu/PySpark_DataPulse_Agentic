@@ -8,9 +8,11 @@ import type {
   PageId,
   Product,
   ProductSort,
+  ProductSortField,
   RawTransaction,
   RawTransactionsResponse,
   RevenueMonth,
+  SortDirection,
 } from './types'
 import './App.css'
 
@@ -22,24 +24,10 @@ function isCustomerTypeFilter(value: string): value is CustomerTypeFilter {
   return value === 'all' || value === 'repeat' || value === 'single-order'
 }
 
-function isCustomerSort(value: string): value is CustomerSort {
-  return (
-    value === 'revenue-desc' ||
-    value === 'revenue-asc' ||
-    value === 'orders-desc' ||
-    value === 'average-order-value-desc' ||
-    value === 'customer-asc'
-  )
-}
-
-function isProductSort(value: string): value is ProductSort {
-  return (
-    value === 'units-desc' ||
-    value === 'units-asc' ||
-    value === 'revenue-desc' ||
-    value === 'revenue-asc' ||
-    value === 'product-asc'
-  )
+function getSortDirection(sort: string, field: string): SortDirection {
+  if (sort === `${field}-asc`) return 'ascending'
+  if (sort === `${field}-desc`) return 'descending'
+  return 'none'
 }
 
 const initialData: DashboardData = {
@@ -121,7 +109,7 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
 function currency(value: number) {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
-    currency: 'USD',
+    currency: 'EUR',
     maximumFractionDigits: 0,
   }).format(value)
 }
@@ -168,6 +156,39 @@ function LoadingPage({ refreshing = false }: { refreshing?: boolean }) {
         </span>
       )}
     </section>
+  )
+}
+
+function SortableHeader({
+  label,
+  direction,
+  onClick,
+}: {
+  label: string
+  direction: SortDirection
+  onClick: () => void
+}) {
+  const sortDescription =
+    direction === 'none'
+      ? `Click to sort by ${label}. Click again to reverse direction.`
+      : `Sorted ${direction} by ${label}. Click to reverse direction.`
+
+  return (
+    <th aria-sort={direction}>
+      <button
+        type="button"
+        className="sortable-header"
+        onClick={onClick}
+        aria-label={`${label}. ${sortDescription}`}
+      >
+        {label}
+        {direction !== 'none' && (
+          <span className="sort-indicator" aria-hidden="true">
+            {direction === 'ascending' ? '↑' : '↓'}
+          </span>
+        )}
+      </button>
+    </th>
   )
 }
 
@@ -386,26 +407,64 @@ function ProductTable({
   compact = false,
   rankOffset = 0,
   totalUnits,
+  sortBy,
+  onSort,
 }: {
   products: Product[]
   compact?: boolean
   rankOffset?: number
   totalUnits?: number
+  sortBy?: ProductSort
+  onSort?: (field: ProductSortField) => void
 }) {
   const maxUnits = Math.max(...products.map((product) => product.units_sold), 1)
   const salesShareTotal =
     totalUnits ?? products.reduce((sum, product) => sum + product.units_sold, 0)
-  if (!products.length) return <p className="empty-note">No product data is available yet.</p>
+  if (!products.length)
+    return <p className="empty-note">No product data is available yet.</p>
 
   return (
     <div className="table-scroll">
       <table>
         <thead>
           <tr>
-            <th>Product</th>
-            <th>Units sold</th>
-            <th>Revenue</th>
-            {!compact && <th>Sales share</th>}
+            {onSort && sortBy ? (
+              <SortableHeader
+                label="Product"
+                direction={getSortDirection(sortBy, 'product')}
+                onClick={() => onSort('product')}
+              />
+            ) : (
+              <th>Product</th>
+            )}
+            {onSort && sortBy ? (
+              <SortableHeader
+                label="Units sold"
+                direction={getSortDirection(sortBy, 'units')}
+                onClick={() => onSort('units')}
+              />
+            ) : (
+              <th>Units sold</th>
+            )}
+            {onSort && sortBy ? (
+              <SortableHeader
+                label="Revenue"
+                direction={getSortDirection(sortBy, 'revenue')}
+                onClick={() => onSort('revenue')}
+              />
+            ) : (
+              <th>Revenue</th>
+            )}
+            {!compact &&
+              (onSort && sortBy ? (
+                <SortableHeader
+                  label="Sales share"
+                  direction={getSortDirection(sortBy, 'share')}
+                  onClick={() => onSort('share')}
+                />
+              ) : (
+                <th>Sales share</th>
+              ))}
           </tr>
         </thead>
         <tbody>
@@ -453,6 +512,7 @@ function ProductsPage({ products }: { products: Product[] }) {
   const sortedProducts = [...filteredProducts].sort((left, right) => {
     switch (sortBy) {
       case 'units-asc':
+      case 'share-asc':
         return left.units_sold - right.units_sold || right.revenue - left.revenue
       case 'revenue-desc':
         return right.revenue - left.revenue || right.units_sold - left.units_sold
@@ -460,6 +520,9 @@ function ProductsPage({ products }: { products: Product[] }) {
         return left.revenue - right.revenue || left.units_sold - right.units_sold
       case 'product-asc':
         return left.product_id.localeCompare(right.product_id)
+      case 'product-desc':
+        return right.product_id.localeCompare(left.product_id)
+      case 'share-desc':
       case 'units-desc':
       default:
         return right.units_sold - left.units_sold || right.revenue - left.revenue
@@ -470,6 +533,21 @@ function ProductsPage({ products }: { products: Product[] }) {
   const pageOffset = currentPage * PRODUCT_PAGE_SIZE
   const pageProducts = sortedProducts.slice(pageOffset, pageOffset + PRODUCT_PAGE_SIZE)
   const filteredUnits = filteredProducts.reduce((sum, product) => sum + product.units_sold, 0)
+  const sortProductsBy = (field: ProductSortField) => {
+    setSortBy((current) => {
+      if (field === 'units')
+        return current === 'units-desc' ? 'units-asc' : 'units-desc'
+
+      if (field === 'revenue')
+        return current === 'revenue-desc' ? 'revenue-asc' : 'revenue-desc'
+
+      if (field === 'share')
+        return current === 'share-desc' ? 'share-asc' : 'share-desc'
+
+      return current === 'product-asc' ? 'product-desc' : 'product-asc'
+    })
+    setPage(0)
+  }
 
   return (
     <>
@@ -505,25 +583,6 @@ function ProductsPage({ products }: { products: Product[] }) {
                 }}
               />
             </label>
-            <label className="filter-control">
-              <span>Sort by</span>
-              <select
-                value={sortBy}
-                onChange={(event) => {
-                  const value = event.currentTarget.value
-                  if (isProductSort(value)) {
-                    setSortBy(value)
-                    setPage(0)
-                  }
-                }}
-              >
-                <option value="units-desc">Units sold: high to low</option>
-                <option value="units-asc">Units sold: low to high</option>
-                <option value="revenue-desc">Revenue: high to low</option>
-                <option value="revenue-asc">Revenue: low to high</option>
-                <option value="product-asc">Product ID: A to Z</option>
-              </select>
-            </label>
           </div>
         )}
         {sortedProducts.length ? (
@@ -532,6 +591,8 @@ function ProductsPage({ products }: { products: Product[] }) {
               products={pageProducts}
               rankOffset={pageOffset}
               totalUnits={filteredUnits}
+              sortBy={sortBy}
+              onSort={sortProductsBy}
             />
             {sortedProducts.length > PRODUCT_PAGE_SIZE && (
               <div className="raw-pagination">
@@ -594,17 +655,36 @@ function CustomersPage({ customers }: { customers: Customer[] }) {
   })
   const sortedCustomers = [...filteredCustomers].sort((left, right) => {
     switch (customerSort) {
-      case 'revenue-asc':
-        return left.revenue - right.revenue || left.customer_id.localeCompare(right.customer_id)
+      case 'customer-asc':
+        return left.customer_id.localeCompare(right.customer_id)
+      case 'customer-desc':
+        return right.customer_id.localeCompare(left.customer_id)
+      case 'orders-asc':
+        return left.orders - right.orders || left.customer_id.localeCompare(right.customer_id)
       case 'orders-desc':
         return right.orders - left.orders || left.customer_id.localeCompare(right.customer_id)
+      case 'lines-asc':
+        return (
+          left.transaction_lines - right.transaction_lines ||
+          left.customer_id.localeCompare(right.customer_id)
+        )
+      case 'lines-desc':
+        return (
+          right.transaction_lines - left.transaction_lines ||
+          left.customer_id.localeCompare(right.customer_id)
+        )
+      case 'revenue-asc':
+        return left.revenue - right.revenue || left.customer_id.localeCompare(right.customer_id)
+      case 'average-order-value-asc':
+        return (
+          left.average_order_value - right.average_order_value ||
+          left.customer_id.localeCompare(right.customer_id)
+        )
       case 'average-order-value-desc':
         return (
           right.average_order_value - left.average_order_value ||
           left.customer_id.localeCompare(right.customer_id)
         )
-      case 'customer-asc':
-        return left.customer_id.localeCompare(right.customer_id)
       case 'revenue-desc':
       default:
         return right.revenue - left.revenue || left.customer_id.localeCompare(right.customer_id)
@@ -616,6 +696,10 @@ function CustomersPage({ customers }: { customers: Customer[] }) {
   const visibleCustomers = sortedCustomers.slice(pageOffset, pageOffset + CUSTOMER_PAGE_SIZE)
   const firstCustomer = sortedCustomers.length ? pageOffset + 1 : 0
   const lastCustomer = Math.min(pageOffset + CUSTOMER_PAGE_SIZE, sortedCustomers.length)
+  const toggleCustomerSort = (ascending: CustomerSort, descending: CustomerSort) => {
+    setCustomerSort((current) => (current === descending ? ascending : descending))
+    setPage(0)
+  }
 
   return (
     <>
@@ -668,25 +752,6 @@ function CustomersPage({ customers }: { customers: Customer[] }) {
                 <option value="single-order">Single-order customers</option>
               </select>
             </label>
-            <label className="filter-control">
-              <span>Sort by</span>
-              <select
-                value={customerSort}
-                onChange={(event) => {
-                  const value = event.currentTarget.value
-                  if (isCustomerSort(value)) {
-                    setCustomerSort(value)
-                    setPage(0)
-                  }
-                }}
-              >
-                <option value="revenue-desc">Spend: high to low</option>
-                <option value="revenue-asc">Spend: low to high</option>
-                <option value="orders-desc">Orders: most to fewest</option>
-                <option value="average-order-value-desc">Average order: high to low</option>
-                <option value="customer-asc">Customer ID: A to Z</option>
-              </select>
-            </label>
           </div>
         )}
         {sortedCustomers.length ? (
@@ -695,11 +760,36 @@ function CustomersPage({ customers }: { customers: Customer[] }) {
               <table>
                 <thead>
                   <tr>
-                    <th>Customer</th>
-                    <th>Orders</th>
-                    <th>Transaction lines</th>
-                    <th>Total spend</th>
-                    <th>Avg. order value</th>
+                    <SortableHeader
+                      label="Customer"
+                      direction={getSortDirection(customerSort, 'customer')}
+                      onClick={() => toggleCustomerSort('customer-asc', 'customer-desc')}
+                    />
+                    <SortableHeader
+                      label="Orders"
+                      direction={getSortDirection(customerSort, 'orders')}
+                      onClick={() => toggleCustomerSort('orders-asc', 'orders-desc')}
+                    />
+                    <SortableHeader
+                      label="Transaction lines"
+                      direction={getSortDirection(customerSort, 'lines')}
+                      onClick={() => toggleCustomerSort('lines-asc', 'lines-desc')}
+                    />
+                    <SortableHeader
+                      label="Total spend"
+                      direction={getSortDirection(customerSort, 'revenue')}
+                      onClick={() => toggleCustomerSort('revenue-asc', 'revenue-desc')}
+                    />
+                    <SortableHeader
+                      label="Avg. order value"
+                      direction={getSortDirection(customerSort, 'average-order-value')}
+                      onClick={() =>
+                        toggleCustomerSort(
+                          'average-order-value-asc',
+                          'average-order-value-desc',
+                        )
+                      }
+                    />
                   </tr>
                 </thead>
                 <tbody>
