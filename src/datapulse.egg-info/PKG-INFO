@@ -209,7 +209,3 @@ without MongoDB. Spark runs in local mode by default.
 - Replace local Spark with a configured cluster for larger workloads.
 - Add authentication and authorization before exposing the API.
 - Add an approved model provider only if AI-generated explanations are needed.
-
-## License
-
-This project is provided under the MIT License. See [LICENSE](LICENSE).
